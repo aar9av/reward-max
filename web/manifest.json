@@ -1,11 +1,11 @@
 {
-    "name": "reward_max",
-    "short_name": "reward_max",
+    "name": "Reward Max",
+    "short_name": "Reward Max",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#07080C",
+    "theme_color": "#10B981",
+    "description": "Reward Max — AI-Powered Credit Card Optimizer",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

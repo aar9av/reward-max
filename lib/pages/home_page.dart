@@ -36,6 +36,7 @@ class HomePage extends ConsumerWidget {
         prefsAsync.error;
 
     void refreshAll() {
+      ref.read(offlineNoticeProvider.notifier).clear();
       ref.invalidate(banksProvider);
       ref.invalidate(userCardsProvider);
       ref.invalidate(categoriesProvider);
@@ -69,6 +70,7 @@ class HomePage extends ConsumerWidget {
     return RefreshIndicator(
       color: AppTheme.accentEmerald,
       onRefresh: () async {
+        ref.read(offlineNoticeProvider.notifier).clear();
         ref.invalidate(userCardsProvider);
         ref.invalidate(categoriesProvider);
         ref.invalidate(platformPreferencesProvider);
@@ -111,6 +113,7 @@ class HomePage extends ConsumerWidget {
                       ),
                       OutlinedButton.icon(
                         onPressed: () {
+                          ref.read(offlineNoticeProvider.notifier).clear();
                           ref.invalidate(recommendationsProvider);
                         },
                         icon: const Icon(Icons.refresh_rounded, size: 17),

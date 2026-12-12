@@ -6,6 +6,7 @@ import '../core/network/api_client.dart';
 import '../models/reward_max_models.dart';
 import '../services/auth_service.dart';
 import '../services/demo_data.dart';
+import '../services/local_cache_service.dart';
 import '../services/reward_max_api_service.dart';
 
 /// Populated in main.dart after safely attempting Firebase.initializeApp().
@@ -32,10 +33,50 @@ final googleSignInProvider = Provider<GoogleSignIn?>((ref) {
   return GoogleSignIn();
 });
 
+final localCacheServiceProvider = Provider<LocalCacheService>((ref) {
+  return LocalCacheService();
+});
+
+class OfflineNotice {
+  final int sequence;
+  final String message;
+
+  const OfflineNotice({required this.sequence, required this.message});
+}
+
+class OfflineNoticeNotifier extends StateNotifier<OfflineNotice?> {
+  OfflineNoticeNotifier() : super(null);
+
+  DateTime? _lastEmittedAt;
+  int _counter = 0;
+
+  void notify(String message) {
+    final now = DateTime.now();
+    if (_lastEmittedAt != null &&
+        now.difference(_lastEmittedAt!) < const Duration(seconds: 6)) {
+      return;
+    }
+    _lastEmittedAt = now;
+    _counter++;
+    state = OfflineNotice(sequence: _counter, message: message);
+  }
+
+  void clear() {
+    _lastEmittedAt = null;
+    state = null;
+  }
+}
+
+final offlineNoticeProvider =
+    StateNotifierProvider<OfflineNoticeNotifier, OfflineNotice?>((ref) {
+  return OfflineNoticeNotifier();
+});
+
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(
     ref.watch(firebaseAuthProvider),
     ref.watch(googleSignInProvider),
+    ref.watch(localCacheServiceProvider),
   );
 });
 
@@ -48,7 +89,14 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 });
 
 final apiServiceProvider = Provider<RewardMaxApiService>((ref) {
-  return RewardMaxApiService(ref.watch(apiClientProvider));
+  return RewardMaxApiService(
+    ref.watch(apiClientProvider),
+    localCache: ref.watch(localCacheServiceProvider),
+    currentUidGetter: () => ref.read(firebaseAuthProvider)?.currentUser?.uid,
+    onOfflineFallback: (msg) =>
+        ref.read(offlineNoticeProvider.notifier).notify(msg),
+    onOnlineRecovered: () => ref.read(offlineNoticeProvider.notifier).clear(),
+  );
 });
 
 /// Cached banks fetched from O(1) backend cache (or DemoStore).

@@ -1,11 +1,54 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../core/network/api_client.dart';
 import '../models/reward_max_models.dart';
+import 'local_cache_service.dart';
 
 class RewardMaxApiService {
   final Dio _dio;
+  final LocalCacheService? _localCache;
+  final String? Function()? _currentUidGetter;
+  final void Function(String message)? _onOfflineFallback;
+  final VoidCallback? _onOnlineRecovered;
 
-  RewardMaxApiService(ApiClient client) : _dio = client.dio;
+  RewardMaxApiService(
+    ApiClient client, {
+    LocalCacheService? localCache,
+    String? Function()? currentUidGetter,
+    void Function(String message)? onOfflineFallback,
+    VoidCallback? onOnlineRecovered,
+  })  : _dio = client.dio,
+        _localCache = localCache,
+        _currentUidGetter = currentUidGetter,
+        _onOfflineFallback = onOfflineFallback,
+        _onOnlineRecovered = onOnlineRecovered;
+
+  String? get _uid => _currentUidGetter?.call();
+
+  Future<T> _fetchWithCacheFallback<T>({
+    required Future<T> Function() remote,
+    Future<void> Function(T data)? saveCache,
+    Future<T?> Function()? loadCache,
+    String offlineMessage =
+        'Unable to reach server — showing saved offline data.',
+  }) async {
+    try {
+      final fresh = await remote();
+      await saveCache?.call(fresh);
+      _onOnlineRecovered?.call();
+      return fresh;
+    } on DioException catch (ex) {
+      final mapped = ApiClient.mapDioError(ex);
+      if (mapped.isServiceUnavailable && loadCache != null) {
+        final cached = await loadCache();
+        if (cached != null) {
+          _onOfflineFallback?.call(offlineMessage);
+          return cached;
+        }
+      }
+      throw mapped;
+    }
+  }
 
   Future<void> syncUserProfile({String? profilePictureUrl}) async {
     try {
@@ -18,16 +61,16 @@ class RewardMaxApiService {
     }
   }
 
-  Future<List<BankModel>> getBanks() async {
-    try {
-      final res = await _dio.get<List<dynamic>>('/api/banks');
-      return (res.data ?? const [])
-          .map((e) => BankModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
-  }
+  Future<List<BankModel>> getBanks() => _fetchWithCacheFallback(
+        remote: () async {
+          final res = await _dio.get<List<dynamic>>('/api/banks');
+          return (res.data ?? const [])
+              .map((e) => BankModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        },
+        saveCache: (banks) async => _localCache?.saveBanks(banks),
+        loadCache: () async => _localCache?.loadBanks(),
+      );
 
   Future<BankModel> createBank({
     required String bankName,
@@ -48,16 +91,19 @@ class RewardMaxApiService {
     }
   }
 
-  Future<List<PlatformCategoryModel>> getPlatformCategories() async {
-    try {
-      final res = await _dio.get<List<dynamic>>('/api/platform-categories');
-      return (res.data ?? const [])
-          .map((e) => PlatformCategoryModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
-  }
+  Future<List<PlatformCategoryModel>> getPlatformCategories() =>
+      _fetchWithCacheFallback(
+        remote: () async {
+          final res = await _dio.get<List<dynamic>>('/api/platform-categories');
+          return (res.data ?? const [])
+              .map((e) =>
+                  PlatformCategoryModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        },
+        saveCache: (items) async =>
+            _localCache?.savePlatformCategories(items),
+        loadCache: () async => _localCache?.loadPlatformCategories(),
+      );
 
   Future<PlatformCreatedModel> createPlatform({
     required String platformName,
@@ -81,31 +127,41 @@ class RewardMaxApiService {
     }
   }
 
-  Future<List<PlatformModel>> getPlatforms() async {
-    try {
-      final res = await _dio.get<List<dynamic>>('/api/platforms');
-      return (res.data ?? const [])
-          .map((e) => PlatformModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
-  }
-
-  Future<List<CategoryModel>> getCategories({String? query}) async {
-    try {
-      final res = await _dio.get<List<dynamic>>(
-        '/api/categories',
-        queryParameters: query != null && query.trim().isNotEmpty
-            ? {'q': query.trim()}
-            : null,
+  Future<List<PlatformModel>> getPlatforms() => _fetchWithCacheFallback(
+        remote: () async {
+          final res = await _dio.get<List<dynamic>>('/api/platforms');
+          return (res.data ?? const [])
+              .map((e) => PlatformModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        },
+        saveCache: (items) async => _localCache?.savePlatforms(items),
+        loadCache: () async => _localCache?.loadPlatforms(),
       );
-      return (res.data ?? const [])
-          .map((e) => CategoryModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
+
+  Future<List<CategoryModel>> getCategories({String? query}) {
+    final trimmed = query?.trim() ?? '';
+    return _fetchWithCacheFallback(
+      remote: () async {
+        final res = await _dio.get<List<dynamic>>(
+          '/api/categories',
+          queryParameters: trimmed.isNotEmpty ? {'q': trimmed} : null,
+        );
+        return (res.data ?? const [])
+            .map((e) => CategoryModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      },
+      saveCache: trimmed.isEmpty
+          ? (items) async => _localCache?.saveCategories(items)
+          : null,
+      loadCache: () async {
+        final cached = await _localCache?.loadCategories();
+        if (cached == null || trimmed.isEmpty) return cached;
+        final needle = trimmed.toLowerCase();
+        return cached
+            .where((c) => c.categoryName.toLowerCase().contains(needle))
+            .toList();
+      },
+    );
   }
 
   Future<CategoryModel> createCategory({
@@ -127,21 +183,39 @@ class RewardMaxApiService {
     }
   }
 
-  Future<List<CardModel>> searchCards({String? query, int? bankId}) async {
-    try {
-      final res = await _dio.get<List<dynamic>>(
-        '/api/cards',
-        queryParameters: {
-          if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
-          if (bankId != null) 'bankId': bankId,
-        },
-      );
-      return (res.data ?? const [])
-          .map((e) => CardModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
+  Future<List<CardModel>> searchCards({String? query, int? bankId}) {
+    final trimmed = query?.trim() ?? '';
+    final isUnfiltered = trimmed.isEmpty && bankId == null;
+    return _fetchWithCacheFallback(
+      remote: () async {
+        final res = await _dio.get<List<dynamic>>(
+          '/api/cards',
+          queryParameters: {
+            if (trimmed.isNotEmpty) 'q': trimmed,
+            if (bankId != null) 'bankId': bankId,
+          },
+        );
+        return (res.data ?? const [])
+            .map((e) => CardModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      },
+      saveCache: isUnfiltered
+          ? (items) async => _localCache?.saveCatalogCards(items)
+          : null,
+      loadCache: () async {
+        final cached = await _localCache?.loadCatalogCards();
+        if (cached == null) return null;
+        return cached.where((card) {
+          if (bankId != null && card.bankId != bankId) return false;
+          if (trimmed.isNotEmpty &&
+              !card.cardName.toLowerCase().contains(trimmed.toLowerCase()) &&
+              !card.bankName.toLowerCase().contains(trimmed.toLowerCase())) {
+            return false;
+          }
+          return true;
+        }).toList();
+      },
+    );
   }
 
   Future<CardModel> createCard({
@@ -164,16 +238,16 @@ class RewardMaxApiService {
     }
   }
 
-  Future<List<UserCardModel>> getMyCards() async {
-    try {
-      final res = await _dio.get<List<dynamic>>('/api/user/cards');
-      return (res.data ?? const [])
-          .map((e) => UserCardModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
-  }
+  Future<List<UserCardModel>> getMyCards() => _fetchWithCacheFallback(
+        remote: () async {
+          final res = await _dio.get<List<dynamic>>('/api/user/cards');
+          return (res.data ?? const [])
+              .map((e) => UserCardModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        },
+        saveCache: (items) async => _localCache?.saveUserCards(_uid, items),
+        loadCache: () async => _localCache?.loadUserCards(_uid),
+      );
 
   Future<UserCardModel> addOrUpdateUserCard({
     required int cardId,
@@ -201,16 +275,20 @@ class RewardMaxApiService {
     }
   }
 
-  Future<List<PlatformPreferenceModel>> getPlatformPreferences() async {
-    try {
-      final res = await _dio.get<List<dynamic>>('/api/user/preferences/platforms');
-      return (res.data ?? const [])
-          .map((e) => PlatformPreferenceModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
-  }
+  Future<List<PlatformPreferenceModel>> getPlatformPreferences() =>
+      _fetchWithCacheFallback(
+        remote: () async {
+          final res =
+              await _dio.get<List<dynamic>>('/api/user/preferences/platforms');
+          return (res.data ?? const [])
+              .map((e) =>
+                  PlatformPreferenceModel.fromJson(e as Map<String, dynamic>))
+              .toList();
+        },
+        saveCache: (items) async =>
+            _localCache?.savePlatformPreferences(_uid, items),
+        loadCache: () async => _localCache?.loadPlatformPreferences(_uid),
+      );
 
   Future<List<PlatformPreferenceModel>> updatePlatformPreferences(
     List<PlatformPreferenceModel> preferences,
@@ -227,23 +305,31 @@ class RewardMaxApiService {
               .toList(),
         },
       );
-      return (res.data ?? const [])
-          .map((e) => PlatformPreferenceModel.fromJson(e as Map<String, dynamic>))
+      final updated = (res.data ?? const [])
+          .map((e) =>
+              PlatformPreferenceModel.fromJson(e as Map<String, dynamic>))
           .toList();
+      await _localCache?.savePlatformPreferences(_uid, updated);
+      return updated;
     } on DioException catch (ex) {
       throw ApiClient.mapDioError(ex);
     }
   }
 
-  Future<RecommendationsResponseModel> getRecommendations(int categoryId) async {
-    try {
-      final res = await _dio.get<Map<String, dynamic>>(
-        '/api/recommendations',
-        queryParameters: {'category_id': categoryId},
+  Future<RecommendationsResponseModel> getRecommendations(int categoryId) =>
+      _fetchWithCacheFallback(
+        remote: () async {
+          final res = await _dio.get<Map<String, dynamic>>(
+            '/api/recommendations',
+            queryParameters: {'category_id': categoryId},
+          );
+          return RecommendationsResponseModel.fromJson(res.data!);
+        },
+        saveCache: (resp) async =>
+            _localCache?.saveRecommendations(_uid, categoryId, resp),
+        loadCache: () async =>
+            _localCache?.loadRecommendations(_uid, categoryId),
+        offlineMessage:
+            'Unable to refresh offers right now — showing saved offers.',
       );
-      return RecommendationsResponseModel.fromJson(res.data!);
-    } on DioException catch (ex) {
-      throw ApiClient.mapDioError(ex);
-    }
-  }
 }

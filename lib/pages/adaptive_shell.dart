@@ -54,6 +54,30 @@ class AdaptiveShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<OfflineNotice?>(offlineNoticeProvider, (prev, next) {
+      if (next == null || next.sequence == prev?.sequence) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      if (messenger == null) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 18,
+                  color: AppTheme.accentAmber,
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(next.message)),
+              ],
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+    });
+
     final activeIndex = ref.watch(activeTabProvider);
     final screen = ResponsiveBreakpoints.of(context);
     final isDemo = ref.watch(demoModeProvider);
@@ -72,6 +96,11 @@ class AdaptiveShell extends ConsumerWidget {
       } else {
         await ref.read(authServiceProvider).signOut();
       }
+      ref.read(offlineNoticeProvider.notifier).clear();
+      ref.read(selectedCategoryIdProvider.notifier).state = null;
+      ref.invalidate(userCardsProvider);
+      ref.invalidate(platformPreferencesProvider);
+      ref.invalidate(recommendationsProvider);
       ref.read(activeTabProvider.notifier).state = 0;
     }
 

@@ -35,6 +35,9 @@ class RewardMaxApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       darkTheme: AppTheme.darkTheme,
+      builder: (context, child) => AppAmbientBackground(
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: home,
     );
   }

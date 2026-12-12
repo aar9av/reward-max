@@ -14,6 +14,12 @@ class BankModel {
         bankName: json['bankName'] as String,
         bankLogoUrl: json['bankLogoUrl'] as String?,
       );
+
+  Map<String, dynamic> toJson() => {
+        'bankId': bankId,
+        'bankName': bankName,
+        'bankLogoUrl': bankLogoUrl,
+      };
 }
 
 class PlatformModel {
@@ -32,6 +38,12 @@ class PlatformModel {
         platformName: json['platformName'] as String,
         platformImageUrl: json['platformImageUrl'] as String?,
       );
+
+  Map<String, dynamic> toJson() => {
+        'platformId': platformId,
+        'platformName': platformName,
+        'platformImageUrl': platformImageUrl,
+      };
 }
 
 class CategoryModel {
@@ -50,6 +62,12 @@ class CategoryModel {
         categoryName: json['categoryName'] as String,
         categoryImageUrl: json['categoryImageUrl'] as String?,
       );
+
+  Map<String, dynamic> toJson() => {
+        'categoryId': categoryId,
+        'categoryName': categoryName,
+        'categoryImageUrl': categoryImageUrl,
+      };
 }
 
 class PlatformCreatedModel {
@@ -95,6 +113,11 @@ class PlatformCategoryModel {
         platformId: (json['platformId'] as num).toInt(),
         categoryId: (json['categoryId'] as num).toInt(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'platformId': platformId,
+        'categoryId': categoryId,
+      };
 }
 
 class CardModel {
@@ -122,6 +145,15 @@ class CardModel {
         bankLogoUrl: json['bankLogoUrl'] as String?,
         cardThemeColor: (json['cardThemeColor'] as String?) ?? '#1E1E2E',
       );
+
+  Map<String, dynamic> toJson() => {
+        'cardId': cardId,
+        'cardName': cardName,
+        'bankId': bankId,
+        'bankName': bankName,
+        'bankLogoUrl': bankLogoUrl,
+        'cardThemeColor': cardThemeColor,
+      };
 }
 
 class UserCardModel {
@@ -149,6 +181,15 @@ class UserCardModel {
         cardThemeColor: (json['cardThemeColor'] as String?) ?? '#1E1E2E',
         creditLimit: (json['creditLimit'] as num?)?.toDouble(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'cardId': cardId,
+        'cardName': cardName,
+        'bankId': bankId,
+        'bankName': bankName,
+        'cardThemeColor': cardThemeColor,
+        'creditLimit': creditLimit,
+      };
 }
 
 class PlatformPreferenceModel {
@@ -178,6 +219,13 @@ class PlatformPreferenceModel {
         platformImageUrl: json['platformImageUrl'] as String?,
         isPreferred: json['isPreferred'] as bool? ?? false,
       );
+
+  Map<String, dynamic> toJson() => {
+        'platformId': platformId,
+        'platformName': platformName,
+        'platformImageUrl': platformImageUrl,
+        'isPreferred': isPreferred,
+      };
 }
 
 class OfferRecommendationModel {
@@ -227,6 +275,22 @@ class OfferRecommendationModel {
         expiryDate: DateTime.parse(json['expiryDate'] as String),
         sourceUrl: json['sourceUrl'] as String?,
       );
+
+  Map<String, dynamic> toJson() => {
+        'offerId': offerId,
+        'categoryId': categoryId,
+        'categoryName': categoryName,
+        'platformId': platformId,
+        'platformName': platformName,
+        'platformImageUrl': platformImageUrl,
+        'cardId': cardId,
+        'cardName': cardName,
+        'bankName': bankName,
+        'cardThemeColor': cardThemeColor,
+        'discountDetails': discountDetails,
+        'expiryDate': expiryDate.toUtc().toIso8601String(),
+        'sourceUrl': sourceUrl,
+      };
 }
 
 class RecommendationsResponseModel {
@@ -257,6 +321,15 @@ class RecommendationsResponseModel {
             .toList(),
         message: json['message'] as String?,
       );
+
+  Map<String, dynamic> toJson() => {
+        'categoryId': categoryId,
+        'categoryName': categoryName,
+        'cacheHit': cacheHit,
+        'source': source,
+        'offers': offers.map((o) => o.toJson()).toList(),
+        'message': message,
+      };
 }
 
 enum ApiErrorKind {
