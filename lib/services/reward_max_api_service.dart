@@ -29,8 +29,7 @@ class RewardMaxApiService {
     required Future<T> Function() remote,
     Future<void> Function(T data)? saveCache,
     Future<T?> Function()? loadCache,
-    String offlineMessage =
-        'Unable to reach server — showing saved offline data.',
+    String offlineMessage = 'Unable to reach server',
   }) async {
     try {
       final fresh = await remote();
@@ -329,7 +328,6 @@ class RewardMaxApiService {
             _localCache?.saveRecommendations(_uid, categoryId, resp),
         loadCache: () async =>
             _localCache?.loadRecommendations(_uid, categoryId),
-        offlineMessage:
-            'Unable to refresh offers right now — showing saved offers.',
+        offlineMessage: 'Unable to reach server',
       );
 }
