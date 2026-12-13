@@ -12,8 +12,9 @@ class ApiClient {
     dio = Dio(
       BaseOptions(
         baseUrl: AppConfig.apiBaseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 30),
+        connectTimeout: const Duration(seconds: 30),
+        // Allow enough headroom for Render free-tier ~50s cold starts
+        receiveTimeout: const Duration(seconds: 80),
         headers: const {'Content-Type': 'application/json'},
       ),
     );
